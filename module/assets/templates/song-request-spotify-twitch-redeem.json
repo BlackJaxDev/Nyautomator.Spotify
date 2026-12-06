@@ -1,0 +1,26 @@
+{
+  "$schema": "nyautomator.template.v1",
+  "id": "song-request-spotify-twitch-redeem",
+  "kind": "automation-workflow",
+  "title": "Spotify Song Request (Twitch Channel Points)",
+  "group": "Channel Points",
+  "summary": "Twitch channel point redeem -> extract Spotify track URL -> add to Spotify Up Next queue -> log.",
+  "description": "Triggers on a Twitch channel point redemption, parses a Spotify track link from the redeemer's message, and queues it on Spotify.",
+  "rootOnly": true,
+  "triggers": [
+    {
+      "id": "trigger-1",
+      "actionType": "Twitch.EventSub.channel.channel_points_custom_reward_redemption.add.1.ByReward",
+      "actionConfig": {
+        "Reward": ""
+      },
+      "actionName": "Song Request Redemption"
+    }
+  ],
+  "messageTemplate": "{{UserInput}}",
+  "constants": [],
+  "steps": [
+    "spotify-add-to-queue",
+    "log"
+  ]
+}

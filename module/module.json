@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "id": "spotify",
+  "displayName": "Spotify",
+  "description": "Spotify OAuth, Now Playing state, song request queuing, and playback control automation nodes.",
+  "version": "0.1.0",
+  "minHostVersion": "0.0.0",
+  "entryAssembly": "Nyautomator.Module.Spotify.dll",
+  "entryType": "Nyautomator.Modules.Spotify.SpotifyModule",
+  "capabilities": [
+    "automation.nodes",
+    "dashboard.cards",
+    "settings.cards",
+    "graph.templates",
+    "icons",
+    "mcp.tools"
+  ],
+  "assetsRoot": "assets",
+  "contributions": {
+    "icons": [
+      {
+        "id": "spotify",
+        "path": "icons/spotify.svg"
+      }
+    ],
+    "dashboardCards": [
+      {
+        "id": "status",
+        "title": "Spotify",
+        "icon": "spotify",
+        "renderer": "status-card",
+        "statusSource": "/modules/spotify/api/status",
+        "actions": [
+          {
+            "id": "connect",
+            "label": "Authorize",
+            "method": "POST",
+            "path": "/modules/spotify/api/authorize"
+          },
+          {
+            "id": "disconnect",
+            "label": "Disconnect",
+            "method": "POST",
+            "path": "/modules/spotify/api/disconnect"
+          }
+        ],
+        "order": 640
+      }
+    ],
+    "settingsCards": [
+      {
+        "id": "settings",
+        "title": "Spotify",
+        "icon": "spotify",
+        "renderer": "asset-frame",
+        "configPath": "/modules/spotify/config",
+        "schemaPath": "config/spotify.schema.json",
+        "statusSource": "/modules/spotify/api/status",
+        "assetPath": "settings/settings.html",
+        "auth": {
+          "title": "Spotify",
+          "description": "Spotify OAuth credentials for Now Playing overlays and song request queuing.",
+          "assetPath": "settings/settings.html",
+          "fields": [
+            "clientSecret",
+            "refreshToken"
+          ],
+          "metadata": {
+            "saveOnHostSave": true
+          }
+        },
+        "metadata": {
+          "placement": "auth",
+          "saveOnHostSave": true
+        },
+        "order": 640
+      }
+    ],
+    "configurations": [
+      {
+        "id": "options",
+        "schemaPath": "config/spotify.schema.json",
+        "defaults": {
+          "pollSeconds": 6,
+          "scopes": [
+            "user-read-currently-playing",
+            "user-read-playback-state",
+            "user-modify-playback-state"
+          ]
+        }
+      }
+    ],
+    "automationAssemblies": [
+      {
+        "id": "nodes",
+        "path": "Nyautomator.Automation.Spotify.dll"
+      }
+    ],
+    "graphStepPresets": [
+      {
+        "id": "spotify-add-to-queue",
+        "type": "Spotify.Playback.AddToQueue",
+        "name": "Spotify: Add Track to Queue",
+        "config": {
+          "TrackOrUrl": "",
+          "DeviceId": "",
+          "MaxDurationSeconds": 600,
+          "BlockExplicit": false,
+          "ValidateTrackMetadata": true,
+          "ResolveShortLinks": true
+        },
+        "messageParam": "TrackOrUrl",
+        "order": 640
+      },
+      {
+        "id": "spotify-pause",
+        "type": "Spotify.Playback.Pause",
+        "name": "Spotify: Pause Playback",
+        "config": {
+          "DeviceId": ""
+        },
+        "order": 641
+      },
+      {
+        "id": "spotify-resume",
+        "type": "Spotify.Playback.Resume",
+        "name": "Spotify: Resume Playback",
+        "config": {
+          "DeviceId": ""
+        },
+        "order": 642
+      },
+      {
+        "id": "spotify-skip",
+        "type": "Spotify.Playback.SkipNext",
+        "name": "Spotify: Skip to Next Track",
+        "config": {
+          "DeviceId": ""
+        },
+        "order": 643
+      }
+    ],
+    "graphTemplates": [
+      {
+        "id": "song-request-spotify-twitch-redeem",
+        "label": "Spotify Song Request (Twitch Channel Points)",
+        "description": "Queues a Spotify track URL submitted in a Twitch channel point redemption message.",
+        "category": "Channel Points",
+        "path": "templates/song-request-spotify-twitch-redeem.json",
+        "requiredModuleIds": [
+          "spotify"
+        ],
+        "order": 640
+      }
+    ],
+    "mcpTools": [
+      {
+        "id": "status",
+        "name": "spotify.status",
+        "title": "Get Spotify Status",
+        "description": "Read Spotify connection status and granted scopes.",
+        "method": "GET",
+        "path": "/modules/spotify/api/status",
+        "requiresApproval": false,
+        "order": 640
+      },
+      {
+        "id": "queue",
+        "name": "spotify.queue",
+        "title": "Queue Spotify Track",
+        "description": "Add a Spotify track URL or URI to the active playback queue.",
+        "method": "POST",
+        "path": "/modules/spotify/api/queue",
+        "requiresApproval": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "trackOrUrl": { "type": "string" },
+            "deviceId": { "type": "string" },
+            "maxDurationSeconds": { "type": "integer" },
+            "blockExplicit": { "type": "boolean" }
+          },
+          "required": ["trackOrUrl"],
+          "additionalProperties": false
+        },
+        "order": 641
+      }
+    ]
+  }
+}

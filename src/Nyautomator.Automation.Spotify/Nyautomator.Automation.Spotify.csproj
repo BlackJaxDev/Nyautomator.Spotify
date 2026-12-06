@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Nyautomator.Automation.Spotify</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseNyautomatorProjectReferences)' == 'true'">
+    <ProjectReference Include="$(NyautomatorSourceRoot)src\Nyautomator.Automation\Nyautomator.Automation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseNyautomatorProjectReferences)' != 'true'">
+    <Reference Include="Nyautomator.Automation">
+      <HintPath>$(NyautomatorReferencePath)Nyautomator.Automation.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nyautomator.Spotify\Nyautomator.Spotify.csproj" />
+  </ItemGroup>
+
+</Project>

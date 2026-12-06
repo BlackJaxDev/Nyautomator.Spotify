@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Nyautomator.Automation.Spotify/Nyautomator.Automation.Spotify.csproj" />
+    <Project Path="src/Nyautomator.Module.Spotify/Nyautomator.Module.Spotify.csproj" />
+    <Project Path="src/Nyautomator.Spotify/Nyautomator.Spotify.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nyautomator.Module.Spotify.Tests/Nyautomator.Module.Spotify.Tests.csproj" />
+  </Folder>
+</Solution>

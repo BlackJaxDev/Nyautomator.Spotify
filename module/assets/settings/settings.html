@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spotify Settings</title>
+  <style>
+    :root { color-scheme: dark light; font-family: Inter, Segoe UI, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: transparent; color: inherit; }
+    .shell { display: grid; gap: 10px; padding: 12px; }
+    p { margin: 0; font-size: 12px; opacity: .8; line-height: 1.45; }
+    a { color: #1db954; }
+    code { font-size: 11px; }
+    label.field { display: grid; gap: 4px; font-size: 12px; opacity: .9; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    input[type="text"], input[type="password"], input[type="number"] {
+      flex: 1; min-width: 0; width: 100%;
+      border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+      border-radius: 6px;
+      background: color-mix(in srgb, currentColor 8%, transparent);
+      color: inherit; padding: 7px 9px; font: inherit;
+    }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: 1px solid #1db954; border-radius: 6px; background: #1db954; color: #052e16;
+      font-weight: 600; padding: 7px 10px; font: inherit; cursor: pointer;
+    }
+    button.secondary { background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 30%, transparent); font-weight: 500; }
+    button.danger { background: transparent; color: #f87171; border-color: #f87171; font-weight: 500; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .status { font-size: 12px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 7%, transparent); }
+    .status.ok { color: #4ade80; }
+    .status.warn { color: #fbbf24; }
+    .message { min-height: 18px; font-size: 12px; opacity: .88; }
+    .message.error { color: #f87171; }
+    small.help { font-size: 11px; opacity: .68; }
+  </style>
+</head>
+<body>
+  <div class="shell" id="shell">
+    <p>
+      Create an app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Spotify Developer Dashboard</a>
+      and add <code>http://127.0.0.1:8087/spotify/callback</code> (or your Nyautomator server callback <code>/spotify/callback</code>) as a Redirect URI.
+      Song requests require Spotify Premium and the <code>user-modify-playback-state</code> scope.
+    </p>
+    <form id="form" autocomplete="off" class="shell" style="padding:0"></form>
+    <div class="status" id="status">Checking Spotify status...</div>
+    <div class="actions">
+      <button type="button" id="save">Save</button>
+      <button type="button" id="connect" class="secondary">Authorize Spotify</button>
+      <button type="button" id="disconnect" class="danger">Disconnect</button>
+    </div>
+    <div class="message" id="message"></div>
+  </div>
+  <script>
+    const MODULE_ID = 'spotify';
+    const ASSET_PATH = 'settings/settings.html';
+    const API = `/modules/${MODULE_ID}/api`;
+    const CONFIG_URL = `/modules/${MODULE_ID}/config`;
+    const REDACTED = '[redacted]';
+
+    const FIELDS = [
+      { key: 'clientId', label: 'Client ID', placeholder: 'Spotify Client ID' },
+      { key: 'clientSecret', label: 'Client Secret', secret: true, placeholder: 'Spotify Client Secret' },
+      { key: 'redirectUri', label: 'Redirect URI (optional)', placeholder: 'http://127.0.0.1:8087/spotify/callback' },
+      { key: 'defaultDeviceId', label: 'Default Device ID (optional)', placeholder: 'Leave blank to use active Spotify device' },
+      { key: 'pollSeconds', label: 'Now Playing Poll Interval (seconds)', type: 'number', default: 6, help: 'Between 2 and 30 seconds.' }
+    ];
+
+    const $ = id => document.getElementById(id);
+    let config = {};
+
+    function reportFrameHeight() {
+      const height = Math.max(220, document.documentElement.scrollHeight || document.body.scrollHeight || 260);
+      window.parent?.postMessage({ type: 'nyautomator:module-frame-height', moduleId: MODULE_ID, assetPath: ASSET_PATH, height }, window.location.origin);
+    }
+
+    function setMessage(text, isError = false) {
+      $('message').textContent = text || '';
+      $('message').classList.toggle('error', !!isError);
+      reportFrameHeight();
+    }
+
+    async function readJson(res) {
+      try { return await res.json(); } catch { return null; }
+    }
+
+    function renderForm() {
+      const form = $('form');
+      form.innerHTML = '';
+      for (const field of FIELDS) {
+        const label = document.createElement('label');
+        label.className = 'field';
+        label.textContent = field.label;
+
+        const row = document.createElement('div');
+        row.className = 'row';
+        const input = document.createElement('input');
+        input.dataset.key = field.key;
+        input.placeholder = field.placeholder || '';
+
+        if (field.secret) {
+          input.type = 'password';
+          const isStored = config[field.key] === REDACTED || !!config[field.key];
+          input.dataset.stored = isStored ? 'true' : 'false';
+          if (isStored) input.placeholder = 'Stored (enter new value to replace)';
+        } else if (field.type === 'number') {
+          input.type = 'number';
+          input.min = '2';
+          input.max = '30';
+          input.value = config[field.key] ?? field.default ?? 6;
+        } else {
+          input.type = 'text';
+          input.value = config[field.key] ?? '';
+        }
+
+        row.appendChild(input);
+        if (field.secret) {
+          const toggle = document.createElement('button');
+          toggle.type = 'button';
+          toggle.className = 'secondary';
+          toggle.dataset.toggle = field.key;
+          toggle.textContent = 'Show';
+          row.appendChild(toggle);
+        }
+
+        label.appendChild(row);
+        if (field.help) {
+          const help = document.createElement('small');
+          help.className = 'help';
+          help.textContent = field.help;
+          label.appendChild(help);
+        }
+        form.appendChild(label);
+      }
+      reportFrameHeight();
+    }
+
+    function collectConfig() {
+      const next = {
+        scopes: [
+          'user-read-currently-playing',
+          'user-read-playback-state',
+          'user-modify-playback-state'
+        ]
+      };
+      for (const field of FIELDS) {
+        const input = $('form').querySelector(`[data-key="${field.key}"]`);
+        if (!input) continue;
+        if (field.secret) {
+          const typed = input.value.trim();
+          next[field.key] = typed || (input.dataset.stored === 'true' ? REDACTED : '');
+        } else if (field.type === 'number') {
+          const num = Number(input.value);
+          next[field.key] = Number.isFinite(num) ? Math.min(30, Math.max(2, Math.round(num))) : (field.default ?? 6);
+        } else {
+          const typed = input.value.trim();
+          if (typed) next[field.key] = typed;
+        }
+      }
+      return next;
+    }
+
+    async function loadConfig() {
+      const res = await fetch(CONFIG_URL, { cache: 'no-store' });
+      config = (await readJson(res)) || {};
+      renderForm();
+    }
+
+    async function saveConfig() {
+      const res = await fetch(CONFIG_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(collectConfig())
+      });
+      const body = await readJson(res);
+      if (!res.ok) throw new Error(body?.error || (body?.errors || []).join('; ') || 'Save failed.');
+      await loadConfig();
+    }
+
+    async function loadStatus() {
+      try {
+        const res = await fetch(`${API}/status`, { cache: 'no-store' });
+        const status = (await readJson(res)) || {};
+        const el = $('status');
+        const account = status.displayName || status.accountLogin;
+        if (status.connected && status.needsReauthForQueue) {
+          el.textContent = `Connected${account ? ` as ${account}` : ''} (Now Playing only) — reauthorize to grant user-modify-playback-state for song requests.`;
+          el.className = 'status warn';
+        } else if (status.connected) {
+          el.textContent = `Connected${account ? ` as ${account}` : ''} · Song Requests & Now Playing ready.`;
+          el.className = 'status ok';
+        } else {
+          el.textContent = status.message || 'Not connected';
+          el.className = 'status';
+        }
+        $('disconnect').disabled = !status.connected;
+      } catch (err) {
+        $('status').textContent = `Status unavailable: ${err.message}`;
+      }
+      reportFrameHeight();
+    }
+
+    async function run(action) {
+      const buttons = ['save', 'connect', 'disconnect'].map($);
+      buttons.forEach(b => b.disabled = true);
+      try {
+        await action();
+      } catch (err) {
+        setMessage(err.message, true);
+      } finally {
+        buttons.forEach(b => b.disabled = false);
+        await loadStatus();
+      }
+    }
+
+    $('save').addEventListener('click', () => run(async () => {
+      await saveConfig();
+      setMessage('Saved Spotify configuration.');
+    }));
+
+    $('connect').addEventListener('click', () => run(async () => {
+      await saveConfig();
+      setMessage('Opening Spotify authorization in your browser...');
+      const res = await fetch(`${API}/authorize`, { method: 'POST' });
+      const body = await readJson(res);
+      if (!res.ok || body?.success === false) {
+        throw new Error(body?.message || body?.error || 'Spotify authorization failed.');
+      }
+      setMessage(body?.message || 'Spotify authorized.');
+    }));
+
+    $('disconnect').addEventListener('click', () => run(async () => {
+      const res = await fetch(`${API}/disconnect`, { method: 'POST' });
+      const body = await readJson(res);
+      if (!res.ok || body?.success === false) {
+        throw new Error(body?.message || body?.error || 'Failed to disconnect Spotify.');
+      }
+      setMessage(body?.message || 'Spotify disconnected.');
+    }));
+
+    $('form').addEventListener('click', event => {
+      const key = event.target?.dataset?.toggle;
+      if (!key) return;
+      const input = $('form').querySelector(`[data-key="${key}"]`);
+      const hidden = input.type === 'password';
+      input.type = hidden ? 'text' : 'password';
+      event.target.textContent = hidden ? 'Hide' : 'Show';
+    });
+
+    window.addEventListener('message', async event => {
+      if (event.origin !== window.location.origin || event.data?.type !== 'nyautomator:module-settings-save')
+        return;
+      let ok = true;
+      let error = null;
+      try {
+        await saveConfig();
+      } catch (err) {
+        ok = false;
+        error = err.message;
+        setMessage(err.message, true);
+      }
+      event.source?.postMessage({ type: 'nyautomator:module-settings-save-result', requestId: event.data.requestId, moduleId: MODULE_ID, ok, error }, window.location.origin);
+    });
+
+    Promise.all([loadConfig(), loadStatus()]).catch(err => setMessage(err.message, true));
+    window.addEventListener('load', reportFrameHeight);
+    if ('ResizeObserver' in window) new ResizeObserver(reportFrameHeight).observe($('shell'));
+  </script>
+</body>
+</html>

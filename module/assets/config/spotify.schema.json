@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "properties": {
+    "clientId": {
+      "type": "string"
+    },
+    "clientSecret": {
+      "type": "string",
+      "format": "password",
+      "writeOnly": true
+    },
+    "refreshToken": {
+      "type": "string",
+      "format": "password",
+      "writeOnly": true
+    },
+    "redirectUri": {
+      "type": "string"
+    },
+    "defaultDeviceId": {
+      "type": "string"
+    },
+    "authBrowserPath": {
+      "type": "string"
+    },
+    "pollSeconds": {
+      "type": "integer"
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}
